@@ -268,6 +268,12 @@ bool cSatipDevice::ProvidesTransponder(const cChannel *channelP) const
   debug9("%s (%d) transponder=%d source=%c [device %u]", __PRETTY_FUNCTION__, channelP ? channelP->Number() : -1, channelP ? channelP->Transponder() : -1, channelP ? cSource::ToChar(channelP->Source()) : '?', deviceIndexM);
   if (!ProvidesSource(channelP->Source()))
      return false;
+  // With frontends bound to sources (--server ...:S19.2E@1-2) a server has fewer tuners per
+  // source than VDR has satip devices: offer the transponder only if one is free for this device,
+  // so that VDR takes another device (e.g. a local card) instead of failing to tune.
+  cDvbTransponderParameters dtp(channelP->Parameters());
+  if (!cSatipDiscover::GetInstance()->CanAssignServer(deviceIndexM, channelP->Source(), dtp.System()))
+     return false;
   return DeviceHooksProvidesTransponder(channelP);
 }
 

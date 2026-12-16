@@ -321,6 +321,13 @@ cSatipServer *cSatipDiscover::AssignServer(int deviceIdP, int sourceP, int trans
   return serversM.Assign(deviceIdP, sourceP, transponderP, systemP, frontendP);
 }
 
+bool cSatipDiscover::CanAssignServer(int deviceIdP, int sourceP, int systemP)
+{
+  debug16("%s (%d, %d, %d)", __PRETTY_FUNCTION__, deviceIdP, sourceP, systemP);
+  cMutexLock MutexLock(&mutexM);
+  return serversM.CanAssign(deviceIdP, sourceP, systemP);
+}
+
 cSatipServer *cSatipDiscover::GetServer(int sourceP)
 {
   debug16("%s (%d)", __PRETTY_FUNCTION__, sourceP);
@@ -370,11 +377,11 @@ void cSatipDiscover::AttachServer(cSatipServer *serverP, int deviceIdP, int sour
   serversM.Attach(serverP, deviceIdP, sourceP, transponderP);
 }
 
-void cSatipDiscover::DetachServer(cSatipServer *serverP, int deviceIdP, int sourceP, int transponderP)
+void cSatipDiscover::DetachServer(cSatipServer *serverP, int deviceIdP)
 {
-  debug16("%s (, %d, %d, %d)", __PRETTY_FUNCTION__, deviceIdP, sourceP, transponderP);
+  debug16("%s (, %d)", __PRETTY_FUNCTION__, deviceIdP);
   cMutexLock MutexLock(&mutexM);
-  serversM.Detach(serverP, deviceIdP, sourceP, transponderP);
+  serversM.Detach(serverP, deviceIdP);
 }
 
 bool cSatipDiscover::IsServerQuirk(cSatipServer *serverP, int quirkP)

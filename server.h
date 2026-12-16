@@ -51,9 +51,10 @@ public:
 class cSatipFrontends : public cList<cSatipFrontend> {
 public:
   bool Matches(int deviceIdP, int sourceP, int transponderP, int *frontendP = NULL);
-  bool Assign(int deviceIdP, int sourceP, int transponderP, int *frontendP = NULL);
+  cSatipFrontend *Assign(int deviceIdP, int sourceP, int transponderP, int *frontendP = NULL);
+  bool CanAssign(int deviceIdP, int sourceP);
   cSatipFrontend *Attach(int deviceIdP, int sourceP, int transponderP);
-  bool Detach(int deviceIdP, int sourceP, int transponderP);
+  bool Detach(int deviceIdP);
   void Release(int deviceIdP, cSatipFrontend *keepP);
   bool Bind(int indexP, int sourceP);
 };
@@ -109,10 +110,11 @@ public:
   virtual ~cSatipServer();
   virtual int Compare(const cListObject &listObjectP) const;
   bool Assign(int deviceIdP, int sourceP, int systemP, int transponderP, int *frontendP = NULL);
+  bool CanAssign(int deviceIdP, int sourceP, int systemP);
   bool Matches(int sourceP);
   bool Matches(int deviceIdP, int sourceP, int systemP, int transponderP, int *frontendP = NULL);
   void Attach(int deviceIdP, int sourceP, int transponderP);
-  void Detach(int deviceIdP, int sourceP, int transponderP);
+  void Detach(int deviceIdP);
   int GetModulesDVBS2(void);
   int GetModulesDVBT(void);
   int GetModulesDVBT2(void);
@@ -143,10 +145,11 @@ public:
   cSatipServer *Find(cSatipServer *serverP);
   cSatipServer *Find(int sourceP);
   cSatipServer *Assign(int deviceIdP, int sourceP, int transponderP, int systemP, int *frontendP = NULL);
+  bool CanAssign(int deviceIdP, int sourceP, int systemP);
   cSatipServer *Update(cSatipServer *serverP);
   void Activate(cSatipServer *serverP, bool onOffP);
   void Attach(cSatipServer *serverP, int deviceIdP, int sourceP, int transponderP);
-  void Detach(cSatipServer *serverP, int deviceIdP, int sourceP, int transponderP);
+  void Detach(cSatipServer *serverP, int deviceIdP);
   bool IsQuirk(cSatipServer *serverP, int quirkP);
   bool HasCI(cSatipServer *serverP);
   void Cleanup(uint64_t intervalMsP = 0);

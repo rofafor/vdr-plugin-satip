@@ -66,7 +66,7 @@ public:
   bool IsQuirk(int quirkP) { return (serverM && cSatipDiscover::GetInstance()->IsServerQuirk(serverM, quirkP)); }
   bool HasCI(void) { return (serverM && cSatipDiscover::GetInstance()->HasServerCI(serverM)); }
   void Attach(void) { if (serverM) cSatipDiscover::GetInstance()->AttachServer(serverM, deviceIdM, sourceM, transponderM); }
-  void Detach(void) { if (serverM) cSatipDiscover::GetInstance()->DetachServer(serverM, deviceIdM, sourceM, transponderM); }
+  void Detach(void) { if (serverM) cSatipDiscover::GetInstance()->DetachServer(serverM, deviceIdM); }
   void Set(cSatipServer *serverP, const int sourceP, const int transponderP) { serverM = serverP; sourceM = sourceP; transponderM = transponderP; }
   void Reset(void) { serverM = NULL; sourceM = 0; transponderM = 0; }
   cString GetAddress(void) { return serverM ? cSatipDiscover::GetInstance()->GetServerAddress(serverM) : ""; }
@@ -89,6 +89,7 @@ private:
     eConnectTimeoutMs         = 5000,  // in milliseconds
     eIdleCheckTimeoutMs       = 15000, // in milliseconds
     eTuningTimeoutMs          = 20000, // in milliseconds
+    eMaxConnectRetryMs        = 15000, // in milliseconds
     eMinKeepAliveIntervalMs   = 30000, // in milliseconds
     eKeepAlivePreBufferMs     = 2000,  // in milliseconds
     eSetupTimeoutMs           = 2000   // in milliseconds
@@ -122,6 +123,9 @@ private:
   cVector<eTunerState> externalStateM;
   int timeoutM;
   bool hasLockM;
+  bool teardownM;   // the next tuning needs a new session (frontend changed)
+  int connectFailuresM;
+  cTimeMs connectRetryM;  // back-off after failed connects, reset by a new tuning
   double signalStrengthDBmM;
   int signalStrengthM;
   int signalQualityM;

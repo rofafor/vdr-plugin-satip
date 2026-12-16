@@ -65,7 +65,6 @@ int main(void)
   {
   cSatipServer s(NULL, "192.168.1.38", 554, "DVBS2-4", "S19.2E,S28.2E", "OctopusNet", 0);
   fe = -1; TEST(s.Assign(1, S19, 0, tp, &fe) && fe == 0);
-  s.Attach(1, S19, tp);
   fe = -1; TEST(s.Matches(1, S19, 0, tp, &fe) && fe == 0);
   TEST(!s.Matches(1, S28, 0, tp));  // same number, other satellite: not the same transponder
   TEST(!s.Matches(T));
@@ -75,25 +74,40 @@ int main(void)
   cSatipServer s(NULL, "192.168.1.38", 554, "DVBS2-4", "S19.2E@1-2,S28.2E@3+4", "OctopusNet", 0);
   printf("filters: %s\n", s.Filters());
   TEST(s.Matches(S19) && s.Matches(S28) && !s.Matches(T));
-  // four devices: 19.2 gets fe 1 and 2, 28.2 gets fe 3 and 4, a fifth finds nothing
-  fe = 0; TEST(s.Assign(1, S19, 0, tp, &fe) && fe == 2); s.Attach(1, S19, tp);  // last free one, as upstream does
-  fe = 0; TEST(s.Assign(2, S19, 0, tp + 1, &fe) && fe == 1); s.Attach(2, S19, tp + 1);
-  fe = 0; TEST(!s.Assign(5, S19, 0, tp + 2, &fe));  // both 19.2 frontends busy, 28.2 ones not taken
-  fe = 0; TEST(s.Assign(3, S28, 0, tp, &fe) && (fe == 3 || fe == 4)); int fe3 = fe; s.Attach(3, S28, tp);
+  // four devices: 19.2 gets fe 1 and 2, 28.2 gets fe 3 and 4, a fifth finds nothing.
+  // Assign reserves at once: no Attach (tuner thread) in between.
+  fe = 0; TEST(s.Assign(1, S19, 0, tp, &fe) && fe == 2);  // last free one, as upstream does
+  fe = 0; TEST(s.Assign(2, S19, 0, tp + 1, &fe) && fe == 1);
+  fe = 0; TEST(!s.Assign(5, S19, 0, tp + 2, &fe));  // both 19.2 frontends reserved, 28.2 ones not taken
+  TEST(!s.CanAssign(5, S19, 0) && s.CanAssign(1, S19, 0) && s.CanAssign(5, S28, 0));  // what VDR is told
+  s.Attach(1, S19, tp); s.Attach(2, S19, tp + 1);  // the tuner threads connect
+  fe = 0; TEST(s.Matches(1, S19, 0, tp, &fe) && fe == 2);
+  fe = 0; TEST(s.Assign(3, S28, 0, tp, &fe) && (fe == 3 || fe == 4)); int fe3 = fe;
   fe = 0; TEST(s.Matches(3, S28, 0, tp, &fe) && fe == fe3);  // retune of device 3 on the same transponder: same fe
   TEST(!s.Matches(1, S28, 0, tp));  // device 1 is on 19.2 10847 V, not 28.2 10847 V
-  fe = 0; TEST(s.Assign(4, S28, 0, tp + 5, &fe) && fe == 7 - fe3); s.Attach(4, S28, tp + 5);
-  // device 1 moves to 28.2 within its session: no 28.2 frontend free yet
+  fe = 0; TEST(s.Assign(4, S28, 0, tp + 5, &fe) && fe == 7 - fe3);
+  TEST(!s.CanAssign(1, S28, 0));  // device 1 cannot get a 28.2 frontend now
   fe = 0; TEST(!s.Assign(1, S28, 0, tp + 9, &fe));
-  // device 4 stops (teardown), device 1 then gets its frontend and frees its 19.2 one
-  s.Detach(4, S28, tp + 5);
-  fe = 0; TEST(s.Assign(1, S28, 0, tp + 9, &fe) && fe == 7 - fe3); s.Attach(1, S28, tp + 9);
-  fe = 0; TEST(s.Assign(5, S19, 0, tp + 2, &fe) && fe == 2);  // the 19.2 frontend device 1 left is free again
+  // device 4 ends (release): its frontend is free whatever it was tuned to last
+  s.Assign(4, S28, 0, tp + 6);  // retuned in place, the tuner thread may still know tp + 5
+  s.Detach(4);
+  TEST(s.CanAssign(1, S28, 0));
+  // device 1 moves to 28.2: gets that frontend, and its 19.2 one is free at once
+  fe = 0; TEST(s.Assign(1, S28, 0, tp + 9, &fe) && fe == 7 - fe3);
+  TEST(s.CanAssign(5, S19, 0));
+  fe = 0; TEST(s.Assign(5, S19, 0, tp + 2, &fe) && fe == 2);
+  // a device must not attach to a frontend another device holds, even on the same transponder
+  s.Attach(6, S19, tp + 2);
+  fe = 0; TEST(s.Matches(5, S19, 0, tp + 2, &fe) && fe == 2);
+  TEST(!s.Matches(6, S19, 0, tp + 2));
+  // device 5 stops, device 6 can have it
+  s.Detach(5);
+  fe = 0; TEST(s.Assign(6, S19, 0, tp + 2, &fe) && fe == 2);
   }
   // 3. dual box DVBS2-2,DVBT2-2: binding on satellite frontends only, DVB-T unchanged
   {
   cSatipServer s(NULL, "192.168.1.38", 554, "DVBS2-2,DVBT2-2", "S28.2E@2,T", "OctopusNet", 0);
-  fe = -1; TEST(s.Assign(1, S28, 0, tp, &fe) && fe == 2); s.Attach(1, S28, tp);
+  fe = -1; TEST(s.Assign(1, S28, 0, tp, &fe) && fe == 2);
   fe = -1; TEST(s.Assign(2, S28, 0, tp + 1, &fe) && fe == 1);  // frontend 1 unbound: any source, but requested by number
   fe = -1; TEST(s.Assign(3, T, 0, 506000, &fe) && fe == 0);  // DVB-T: no binding, server picks
   }

@@ -43,6 +43,9 @@ cSatipTuner::cSatipTuner(cSatipDeviceIf &deviceP, unsigned int packetLenP)
   externalStateM(),
   timeoutM(eMinKeepAliveIntervalMs - eKeepAlivePreBufferMs),
   hasLockM(false),
+  teardownM(false),
+  connectFailuresM(0),
+  connectRetryM(0),
   signalStrengthDBmM(0.0),
   signalStrengthM(-1),
   signalQualityM(-1),
@@ -116,19 +119,41 @@ void cSatipTuner::Action(void)
           case tsRelease:
                debug4("%s: tsRelease [device %d]", __PRETTY_FUNCTION__, deviceIdM);
                Disconnect();
+               if (currentServerM.IsValid())
+                  currentServerM.Detach();
+               else
+                  nextServerM.Detach();
                RequestState(tsIdle, smInternal);
                break;
           case tsSet:
                debug4("%s: tsSet [device %d]", __PRETTY_FUNCTION__, deviceIdM);
-               if (currentServerM.IsQuirk(cSatipServer::eSatipQuirkTearAndPlay))
+               {
+               bool teardown = false;
+               {
+               cMutexLock MutexLock(&mutexM);
+               teardown = teardownM;
+               teardownM = false;
+               }
+               // A PLAY with another fe= on an existing session is not handled by octoserve
+               // (old tuner released, new one never allocated): end the session, SETUP anew.
+               if (teardown || currentServerM.IsQuirk(cSatipServer::eSatipQuirkTearAndPlay))
                   Disconnect();
+               }
+               if (!connectRetryM.TimedOut())
+                  break;
                if (Connect()) {
+                  connectFailuresM = 0;
                   tuning.Set(eTuningTimeoutMs);
                   RequestState(tsTuned, smInternal);
                   UpdatePids(true);
                   }
-               else
+               else {
                   Disconnect();
+                  // do not hammer a server that does not answer: 1, 2, 4, 8, 15, 15 ... s
+                  int delay = 1000 << min(connectFailuresM, 4);
+                  connectRetryM.Set(min(delay, (int)eMaxConnectRetryMs));
+                  ++connectFailuresM;
+                  }
                break;
           case tsTuned:
                debug4("%s: tsTuned [device %d]", __PRETTY_FUNCTION__, deviceIdM);
@@ -232,8 +257,16 @@ bool cSatipTuner::Connect(void)
         if (rtspM.Play(*uri)) {
            keepAliveM.Set(timeoutM);
            lastParamM = streamParamM;
+           // retuned within the session: the bookkeeping must follow, as after a SETUP
+           if (nextServerM.IsValid()) {
+              currentServerM = nextServerM;
+              nextServerM.Reset();
+              }
+           currentServerM.Attach();
            return true;
            }
+        // the session is not usable any more: end it on the server, it would hold the tuner for 60 s
+        rtspM.Teardown(*cString::sprintf("%sstream=%d", *connectionUri, streamIdM));
         }
      else if (rtspM.SetInterface(nextServerM.IsValid() ? *nextServerM.GetSrcAddress() : NULL) && rtspM.Options(*connectionUri)) {
         cString uri = cString::sprintf("%s?%s", *connectionUri, *streamParamM);
@@ -283,7 +316,6 @@ bool cSatipTuner::Disconnect(void)
   signalQualityM = -1;
   frontendIdM = -1;
 
-  currentServerM.Detach();
   statusUpdateM.Set(0);
   timeoutM = eMinKeepAliveIntervalMs - eKeepAlivePreBufferMs;
   pmtPidM = -1;
@@ -444,6 +476,19 @@ int cSatipTuner::GetId(void)
   return deviceIdM;
 }
 
+// fe=<n> of a SAT>IP parameter string, 0 if none
+static int FrontendParam(const char *paramP)
+{
+  for (const char *p = paramP; p && *p; ) {
+      if (!strncmp(p, "fe=", 3))
+         return atoi(p + 3);
+      p = strchr(p, '&');
+      if (p)
+         ++p;
+      }
+  return 0;
+}
+
 bool cSatipTuner::SetSource(cSatipServer *serverP, const int sourceP, const int transponderP, const char *parameterP, const int indexP)
 {
   debug1("%s (%s, %d, %s, %d) [device %d]", __PRETTY_FUNCTION__, *cSource::ToString(sourceP), transponderP, parameterP, indexP, deviceIdM);
@@ -458,12 +503,17 @@ bool cSatipTuner::SetSource(cSatipServer *serverP, const int sourceP, const int 
         // Modify parameter if required
         if (nextServerM.IsQuirk(cSatipServer::eSatipQuirkForcePilot) && strstr(parameterP, "msys=dvbs2") && !strstr(parameterP, "plts="))
            streamParamM = rtspM.RtspUnescapeString(*cString::sprintf("%s&plts=on", parameterP));
+        // A new frontend needs a new session (see tsSet)
+        if ((streamIdM >= 0) && (FrontendParam(*lastParamM) != FrontendParam(*streamParamM)))
+           teardownM = true;
         // Reconnect
         if (!isempty(*lastAddrM)) {
            cString connectionUri = GetBaseUrl(*streamAddrM, streamPortM);
            if (strcmp(*connectionUri, *lastAddrM))
               RequestState(tsRelease, smInternal);
            }
+        connectFailuresM = 0;
+        connectRetryM.Set(0);
         RequestState(tsSet, smExternal);
         setupTimeoutM.Set(eSetupTimeoutMs);
         }
