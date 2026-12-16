@@ -96,6 +96,8 @@ const char *cPluginSatip::CommandLineHelp(void)
          "                                                       frontends separated by a hyphen, e.g. DVBT2-4.\n"
          "                                filter (Optional)      Filter can be used to limit satellite frontends\n"
          "                                                       to certain satellite position, e.g. S19.2E.\n"
+         "                                                       S19.2E@1-2,S28.2E@3+4 binds positions to\n"
+         "                                                       frontends, requested with \"fe=\".\n"
          "                                description            Friendly name of SAT>IP server. This is used\n"
          "                                                       for autodetection of quirks.\n"
          "                                quirk (Optional)       Quirks are non-standard compliant features and\n"

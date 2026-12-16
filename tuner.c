@@ -444,12 +444,12 @@ int cSatipTuner::GetId(void)
   return deviceIdM;
 }
 
-bool cSatipTuner::SetSource(cSatipServer *serverP, const int transponderP, const char *parameterP, const int indexP)
+bool cSatipTuner::SetSource(cSatipServer *serverP, const int sourceP, const int transponderP, const char *parameterP, const int indexP)
 {
-  debug1("%s (%d, %s, %d) [device %d]", __PRETTY_FUNCTION__, transponderP, parameterP, indexP, deviceIdM);
+  debug1("%s (%s, %d, %s, %d) [device %d]", __PRETTY_FUNCTION__, *cSource::ToString(sourceP), transponderP, parameterP, indexP, deviceIdM);
   cMutexLock MutexLock(&mutexM);
   if (serverP) {
-     nextServerM.Set(serverP, transponderP);
+     nextServerM.Set(serverP, sourceP, transponderP);
      if (!isempty(*nextServerM.GetAddress()) && !isempty(parameterP)) {
         // Update stream address and parameter
         streamAddrM = rtspM.RtspUnescapeString(*nextServerM.GetAddress());

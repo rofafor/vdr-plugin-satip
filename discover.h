@@ -89,14 +89,14 @@ public:
   virtual ~cSatipDiscover();
   void TriggerScan(void) { probeIntervalM.Set(0); }
   int GetServerCount(void);
-  cSatipServer *AssignServer(int deviceIdP, int sourceP, int transponderP, int systemP);
+  cSatipServer *AssignServer(int deviceIdP, int sourceP, int transponderP, int systemP, int *frontendP = NULL);
   cSatipServer *GetServer(int sourceP);
   cSatipServer *GetServer(cSatipServer *serverP);
   cSatipServers *GetServers(void);
   cString GetServerString(cSatipServer *serverP);
   void ActivateServer(cSatipServer *serverP, bool onOffP);
-  void AttachServer(cSatipServer *serverP, int deviceIdP, int transponderP);
-  void DetachServer(cSatipServer *serverP, int deviceIdP, int transponderP);
+  void AttachServer(cSatipServer *serverP, int deviceIdP, int sourceP, int transponderP);
+  void DetachServer(cSatipServer *serverP, int deviceIdP, int sourceP, int transponderP);
   bool IsServerQuirk(cSatipServer *serverP, int quirkP);
   bool HasServerCI(cSatipServer *serverP);
   cString GetServerAddress(cSatipServer *serverP);

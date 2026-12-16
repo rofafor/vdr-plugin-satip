@@ -363,12 +363,18 @@ bool cSatipDevice::SetChannelDevice(const cChannel *channelP, bool liveViewP)
         return false;
         }
      cString address;
-     cSatipServer *server = cSatipDiscover::GetInstance()->AssignServer(deviceIndexM, channelP->Source(), channelP->Transponder(), dtp.System());
+     int frontend = 0;
+     cSatipServer *server = cSatipDiscover::GetInstance()->AssignServer(deviceIndexM, channelP->Source(), channelP->Transponder(), dtp.System(), &frontend);
      if (!server) {
         debug9("%s No suitable server found [device %u]", __PRETTY_FUNCTION__, deviceIndexM);
         return false;
         }
-     if (pTunerM && pTunerM->SetSource(server, channelP->Transponder(), *params, deviceIndexM)) {
+     // A frontend wired to certain sources only (--server ...:S19.2E@1-2) must be
+     // requested by its number, the server would otherwise take any free one.
+     // A frontend given in the channel's RID takes precedence.
+     if ((frontend > 0) && ((channelP->Rid() % 100) == 0))
+        params = cString::sprintf("fe=%d&%s", frontend, *params);
+     if (pTunerM && pTunerM->SetSource(server, channelP->Source(), channelP->Transponder(), *params, deviceIndexM)) {
         channelM = *channelP;
         deviceNameM = cString::sprintf("%s %d %s", *DeviceType(), deviceIndexM, *cSatipDiscover::GetInstance()->GetServerString(server));
         // Wait for actual channel tuning to prevent simultaneous frontend allocation failures
@@ -377,7 +383,7 @@ bool cSatipDevice::SetChannelDevice(const cChannel *channelP, bool liveViewP)
         }
      }
   else if (pTunerM) {
-     pTunerM->SetSource(NULL, 0, NULL, deviceIndexM);
+     pTunerM->SetSource(NULL, 0, 0, NULL, deviceIndexM);
      deviceNameM = cString::sprintf("%s %d", *DeviceType(), deviceIndexM);
      return true;
      }

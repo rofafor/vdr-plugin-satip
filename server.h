@@ -14,9 +14,15 @@ class cSatipServer;
 
 class cSatipFrontend : public cListObject {
 private:
+  enum {
+    eSatipMaxFrontendSources = 16
+  };
   int indexM;
+  int sourceM;
   int transponderM;
   int deviceIdM;
+  bool pinnedM;                           // always requested by number ("fe=")
+  int sourcesM[eSatipMaxFrontendSources]; // sources wired to this frontend, none means any
   cString descriptionM;
 
 public:
@@ -27,19 +33,29 @@ public:
   cString Description(void) { return descriptionM; }
   bool Attached(void) { return (deviceIdM >= 0); }
   int Index(void) { return indexM; }
+  int Source(void) { return sourceM; }
   int Transponder(void) { return transponderM; }
   int DeviceId(void) { return deviceIdM; }
-  void SetTransponder(int transponderP) { transponderM = transponderP; }
+  void SetTransponder(int sourceP, int transponderP) { sourceM = sourceP; transponderM = transponderP; }
+  bool IsTunedTo(int sourceP, int transponderP) { return (sourceM == sourceP) && (transponderM == transponderP); }
+  bool AddSource(int sourceP);
+  bool HasSources(void) { return !!sourcesM[0]; }
+  bool ProvidesSource(int sourceP);
+  void Pin(void) { pinnedM = true; }
+  // frontend number to request from the server ("fe="), 0 if any frontend will do
+  int RequestId(void) { return pinnedM ? indexM : 0; }
 };
 
 // --- cSatipFrontends --------------------------------------------------------
 
 class cSatipFrontends : public cList<cSatipFrontend> {
 public:
-  bool Matches(int deviceIdP, int transponderP);
-  bool Assign(int deviceIdP, int transponderP);
-  bool Attach(int deviceIdP, int transponderP);
-  bool Detach(int deviceIdP, int transponderP);
+  bool Matches(int deviceIdP, int sourceP, int transponderP, int *frontendP = NULL);
+  bool Assign(int deviceIdP, int sourceP, int transponderP, int *frontendP = NULL);
+  cSatipFrontend *Attach(int deviceIdP, int sourceP, int transponderP);
+  bool Detach(int deviceIdP, int sourceP, int transponderP);
+  void Release(int deviceIdP, cSatipFrontend *keepP);
+  bool Bind(int indexP, int sourceP);
 };
 
 // --- cSatipServer -----------------------------------------------------------
@@ -56,7 +72,8 @@ private:
     eSatipFrontendCount
   };
   enum {
-    eSatipMaxSourceFilters = 16
+    eSatipMaxSourceFilters = 16,
+    eSatipMaxFrontendBindings = 32
   };
   cString srcAddressM;
   cString addressM;
@@ -73,6 +90,7 @@ private:
   time_t createdM;
   cTimeMs lastSeenM;
   bool IsValidSource(int sourceP);
+  void BindFrontends(const char *filtersP);
 
 public:
   enum eSatipQuirk {
@@ -90,11 +108,11 @@ public:
   cSatipServer(const char *srcAddressP, const char *addressP, const int portP, const char *modelP, const char *filtersP, const char *descriptionP, const int quirkP);
   virtual ~cSatipServer();
   virtual int Compare(const cListObject &listObjectP) const;
-  bool Assign(int deviceIdP, int sourceP, int systemP, int transponderP);
+  bool Assign(int deviceIdP, int sourceP, int systemP, int transponderP, int *frontendP = NULL);
   bool Matches(int sourceP);
-  bool Matches(int deviceIdP, int sourceP, int systemP, int transponderP);
-  void Attach(int deviceIdP, int transponderP);
-  void Detach(int deviceIdP, int transponderP);
+  bool Matches(int deviceIdP, int sourceP, int systemP, int transponderP, int *frontendP = NULL);
+  void Attach(int deviceIdP, int sourceP, int transponderP);
+  void Detach(int deviceIdP, int sourceP, int transponderP);
   int GetModulesDVBS2(void);
   int GetModulesDVBT(void);
   int GetModulesDVBT2(void);
@@ -124,11 +142,11 @@ class cSatipServers : public cList<cSatipServer> {
 public:
   cSatipServer *Find(cSatipServer *serverP);
   cSatipServer *Find(int sourceP);
-  cSatipServer *Assign(int deviceIdP, int sourceP, int transponderP, int systemP);
+  cSatipServer *Assign(int deviceIdP, int sourceP, int transponderP, int systemP, int *frontendP = NULL);
   cSatipServer *Update(cSatipServer *serverP);
   void Activate(cSatipServer *serverP, bool onOffP);
-  void Attach(cSatipServer *serverP, int deviceIdP, int transponderP);
-  void Detach(cSatipServer *serverP, int deviceIdP, int transponderP);
+  void Attach(cSatipServer *serverP, int deviceIdP, int sourceP, int transponderP);
+  void Detach(cSatipServer *serverP, int deviceIdP, int sourceP, int transponderP);
   bool IsQuirk(cSatipServer *serverP, int quirkP);
   bool HasCI(cSatipServer *serverP);
   void Cleanup(uint64_t intervalMsP = 0);

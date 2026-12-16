@@ -61,6 +61,9 @@ separated by a semicolon:
                          frontends separated by a hyphen, e.g. DVBT2-4.
 - filter (Optional)      Filter can be used to limit satellite frontends
                          to certain satellite position, e.g. S19.2E.
+                         A position can be bound to certain satellite
+                         frontends with '@' and their numbers, e.g.
+                         S19.2E@1-2,S28.2E@3+4 (see below).
 - description            Friendly name of SAT>IP server. This is used
                          for autodetection of quirks.
 - quirk (Optional)       Quirks are non-standard compliant features and
@@ -82,6 +85,20 @@ Examples:
 vdr -P 'satip -s 192.168.0.1|DVBS2-2,DVBT2-2|OctopusNet'
 vdr -P 'satip -s 192.168.0.1|DVBS2-4|OctopusNet;192.168.0.2|DVBT2-4|minisatip:0x18'
 vdr -P 'satip -s 192.168.0.1:554|DVBS2-2:S19.2E|OctopusNet;192.168.0.2:8554|DVBS2-4:S19.2E,S1W|minisatip'
+vdr -P 'satip -s 192.168.0.1|DVBS2-4:S19.2E@1-2,S28.2E@3+4|OctopusNet'
+
+Frontend binding: a SAT>IP server whose tuner inputs are cabled to
+different satellites, without a DiSEqC switch (e.g. an Octopus NET with
+two cables from a 19.2E LNB on inputs 1-2 and two from a 28.2E LNB on
+inputs 3-4), gives any free tuner to a request without "fe=": the "src="
+parameter only selects the DiSEqC position. With "S19.2E@1-2,S28.2E@3+4"
+the plugin assigns 19.2E channels only to frontends 1 and 2, 28.2E ones
+only to frontends 3 and 4, and requests the frontend it assigned with
+"fe=". Numbers are the server's frontend numbers ("fe=" values) of the
+satellite frontends, separated by '+' or given as a range with '-'. Once
+one frontend is bound, every satellite request to that server carries
+"fe=", also for unbound frontends, which keep accepting any position. A
+frontend number in a channel's RID field (see below) takes precedence.
 
 The plugin accepts a "--portrange" (-p) command-line parameter, that can
 be used to manually specify the RTP & RTCP port range and therefore

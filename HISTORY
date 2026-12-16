@@ -227,3 +227,13 @@ VDR Plugin 'satip' Revision History
 - Added timeout for HasLock (Thanks to Winfried Koehler).
 - Updated detectsatip script for Python 3.
 - Fixed keepalive interval.
+
+2026-12-16: Fork pboettch/frontend-sources (not released)
+
+- Added binding of satellite positions to frontends in the server filter
+  (e.g. S19.2E@1-2,S28.2E@3+4), for servers whose inputs are cabled to
+  different satellites; bound frontends are requested with "fe=".
+- Frontends are tracked by source and transponder, as the transponder
+  number alone is the same for one frequency on different satellites.
+- A device that moves to another frontend within its session frees the
+  frontend it used before.
