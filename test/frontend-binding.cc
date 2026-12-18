@@ -63,7 +63,7 @@ int main(void)
 
   // 1. classic config: no binding, no fe=, any frontend for any source (unchanged behaviour)
   {
-  cSatipServer s(NULL, "192.168.1.38", 554, "DVBS2-4", "S19.2E,S28.2E", "OctopusNet", 0);
+  cSatipServer s(NULL, "192.0.2.1", 554, "DVBS2-4", "S19.2E,S28.2E", "OctopusNet", 0);
   fe = -1; TEST(s.Assign(1, S19, 0, tp, &fe) && fe == 0);
   fe = -1; TEST(s.Matches(1, S19, 0, tp, &fe) && fe == 0);
   TEST(!s.Matches(1, S28, 0, tp));  // same number, other satellite: not the same transponder
@@ -71,7 +71,7 @@ int main(void)
   }
   // 2. one Octopus, inputs 1-2 on 19.2E, 3-4 on 28.2E
   {
-  cSatipServer s(NULL, "192.168.1.38", 554, "DVBS2-4", "S19.2E@1-2,S28.2E@3+4", "OctopusNet", 0);
+  cSatipServer s(NULL, "192.0.2.1", 554, "DVBS2-4", "S19.2E@1-2,S28.2E@3+4", "OctopusNet", 0);
   printf("filters: %s\n", s.Filters());
   TEST(s.Matches(S19) && s.Matches(S28) && !s.Matches(T));
   // four devices: 19.2 gets fe 1 and 2, 28.2 gets fe 3 and 4, a fifth finds nothing.
@@ -106,7 +106,7 @@ int main(void)
   }
   // 3. dual box DVBS2-2,DVBT2-2: binding on satellite frontends only, DVB-T unchanged
   {
-  cSatipServer s(NULL, "192.168.1.38", 554, "DVBS2-2,DVBT2-2", "S28.2E@2,T", "OctopusNet", 0);
+  cSatipServer s(NULL, "192.0.2.1", 554, "DVBS2-2,DVBT2-2", "S28.2E@2,T", "OctopusNet", 0);
   fe = -1; TEST(s.Assign(1, S28, 0, tp, &fe) && fe == 2);
   fe = -1; TEST(s.Assign(2, S28, 0, tp + 1, &fe) && fe == 1);  // frontend 1 unbound: any source, but requested by number
   fe = -1; TEST(s.Assign(3, T, 0, 506000, &fe) && fe == 0);  // DVB-T: no binding, server picks
